@@ -258,3 +258,70 @@ test "policy stats summarizes model vocabulary" {
   assert_eq(stats.object_kinds, 2)
   assert_true(stats.to_json().contains("\"permissions\":1"))
 }
+
+///|
+test "validation accepts a complete direct policy" {
+  let engine = @moonpolicykit.PolicyEngine::new()
+  ignore(
+    engine.add_tuple(
+      @moonpolicykit.RelationTuple::new(
+        @moonpolicykit.ObjectRef::new("document", "a"),
+        "viewer",
+        @moonpolicykit.SubjectRef::direct("user", "alice"),
+      ),
+    ),
+  )
+  ignore(
+    engine.add_rule(
+      @moonpolicykit.PolicyRule::direct_allow("document", "view", "viewer"),
+    ),
+  )
+  assert_eq(engine.validate().length(), 0)
+}
+
+///|
+test "validation reports dangling traversal" {
+  let engine = @moonpolicykit.PolicyEngine::new()
+  ignore(
+    engine.add_tuple(
+      @moonpolicykit.RelationTuple::new(
+        @moonpolicykit.ObjectRef::new("document", "a"),
+        "parent",
+        @moonpolicykit.SubjectRef::direct("folder", "root"),
+      ),
+    ),
+  )
+  ignore(
+    engine.add_rule(
+      @moonpolicykit.PolicyRule::traverse_allow(
+        "document", "view", "parent", "view",
+      ),
+    ),
+  )
+  let issues = engine.validate()
+  assert_eq(issues.length(), 1)
+  assert_eq(issues[0].code, "dangling-traversal")
+}
+
+///|
+test "policy json snapshot includes tuples and rules" {
+  let engine = @moonpolicykit.PolicyEngine::new(max_depth=12)
+  ignore(
+    engine.add_tuple(
+      @moonpolicykit.RelationTuple::new(
+        @moonpolicykit.ObjectRef::new("document", "a"),
+        "viewer",
+        @moonpolicykit.SubjectRef::direct("user", "alice"),
+      ),
+    ),
+  )
+  ignore(
+    engine.add_rule(
+      @moonpolicykit.PolicyRule::direct_allow("document", "view", "viewer"),
+    ),
+  )
+  let json = engine.to_json()
+  assert_true(json.contains("\"max_depth\":12"))
+  assert_true(json.contains("document:a"))
+  assert_true(json.contains("\"effect\":1"))
+}

@@ -61,6 +61,12 @@ pub(all) struct PolicyStats {
 } derive(Debug, Eq)
 
 ///|
+pub(all) struct ValidationIssue {
+  code : String
+  message : String
+} derive(Debug, Eq)
+
+///|
 priv struct RelationMatch {
   matched : Bool
   steps : Array[String]
@@ -585,4 +591,122 @@ pub fn PolicyEngine::stats(self : PolicyEngine) -> PolicyStats {
 ///|
 pub fn PolicyStats::to_json(self : PolicyStats) -> String {
   "{\"tuples\":\{self.tuples},\"rules\":\{self.rules},\"object_kinds\":\{self.object_kinds},\"relations\":\{self.relations},\"permissions\":\{self.permissions}}"
+}
+
+///|
+fn rule_exists(
+  rules : Array[PolicyRule],
+  object_kind : String,
+  permission : String,
+) -> Bool {
+  for rule in rules {
+    if rule.object_namespace == object_kind && rule.permission == permission {
+      return true
+    }
+  }
+  false
+}
+
+///|
+fn relation_exists(
+  tuples : Array[RelationTuple],
+  object_kind : String,
+  relation : String,
+) -> Bool {
+  for tuple in tuples {
+    if tuple.object.kind == object_kind && tuple.relation == relation {
+      return true
+    }
+  }
+  false
+}
+
+///|
+pub fn PolicyEngine::validate(self : PolicyEngine) -> Array[ValidationIssue] {
+  let issues : Array[ValidationIssue] = []
+  for tuple in self.tuples {
+    if tuple.object.kind == "" ||
+      tuple.object.id == "" ||
+      tuple.relation == "" ||
+      tuple.subject.kind == "" ||
+      tuple.subject.id == "" {
+      issues.push({
+        code: "empty-tuple-field",
+        message: "tuple contains an empty object, relation, or subject field",
+      })
+    }
+  }
+  for rule in self.rules {
+    if rule.object_namespace == "" ||
+      rule.permission == "" ||
+      rule.source_relation == "" {
+      issues.push({
+        code: "empty-rule-field",
+        message: "rule contains an empty object kind, permission, or relation",
+      })
+    }
+    if rule.effect != 1 && rule.effect != -1 {
+      issues.push({
+        code: "invalid-effect",
+        message: "rule effect must be allow (1) or deny (-1)",
+      })
+    }
+    if !relation_exists(
+        self.tuples,
+        rule.object_namespace,
+        rule.source_relation,
+      ) {
+      issues.push({
+        code: "unused-relation",
+        message: "\{rule.object_namespace}#\{rule.source_relation} has no tuples",
+      })
+    }
+    if rule.target_permission != "" {
+      let mut target_found = false
+      for tuple in self.tuples {
+        if tuple.object.kind == rule.object_namespace &&
+          tuple.relation == rule.source_relation &&
+          tuple.subject.relation == "" &&
+          rule_exists(self.rules, tuple.subject.kind, rule.target_permission) {
+          target_found = true
+        }
+      }
+      if !target_found {
+        issues.push({
+          code: "dangling-traversal",
+          message: "\{rule.object_namespace}#\{rule.permission} cannot resolve \{rule.target_permission}",
+        })
+      }
+    }
+  }
+  issues
+}
+
+///|
+pub fn PolicyEngine::to_json(self : PolicyEngine) -> String {
+  let buf = StringBuilder()
+  buf.write_string("{\"max_depth\":")
+  buf.write_string(self.max_depth.to_string())
+  buf.write_string(",\"tuples\":[")
+  for i = 0; i < self.tuples.length(); i = i + 1 {
+    if i > 0 {
+      buf.write_char(',')
+    }
+    let tuple = self.tuples[i]
+    buf.write_string(
+      "{\"object\":\"\{tuple.object.key()}\",\"relation\":\"\{tuple.relation}\",\"subject\":\"\{tuple.subject.key()}\"}",
+    )
+  }
+  buf.write_string("],\"rules\":[")
+  for i = 0; i < self.rules.length(); i = i + 1 {
+    if i > 0 {
+      buf.write_char(',')
+    }
+    let rule = self.rules[i]
+    buf.write_string(
+      "{\"object_kind\":\"\{rule.object_namespace}\",\"permission\":\"\{rule.permission}\",\"source_relation\":\"\{rule.source_relation}\",\"target_permission\":\"\{rule.target_permission}\",\"effect\":\{rule.effect}}",
+    )
+  }
+  buf.write_string("]}")
+  buf.to_string()
 }
