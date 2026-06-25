@@ -21,9 +21,35 @@ perform an action on a specific resource.
 
 ## Status
 
-The public API is under active construction. The repository will keep changes,
-tests, issues, pull requests, and release notes traceable throughout the
-competition.
+The first usable core includes relationship tuples, direct and inherited rules,
+group expansion, explicit deny, cycle protection, decision traces, batch
+checks, resource filtering, policy validation, and JSON audit snapshots.
+
+```moonbit
+let engine = @policy.PolicyEngine::new()
+let document = @policy.ObjectRef::new("document", "roadmap")
+let alice = @policy.SubjectRef::direct("user", "alice")
+ignore(
+  engine.add_tuple(
+    @policy.RelationTuple::new(document, "viewer", alice),
+  ),
+)
+ignore(
+  engine.add_rule(
+    @policy.PolicyRule::direct_allow("document", "view", "viewer"),
+  ),
+)
+let result = engine.check(document, "view", alice)
+```
+
+Run the complete inheritance and deny example:
+
+```text
+moon run cmd/main
+```
+
+The repository keeps changes, tests, issues, pull requests, and release notes
+traceable throughout the competition.
 
 ## License
 

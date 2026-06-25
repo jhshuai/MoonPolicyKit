@@ -1,0 +1,7 @@
+import {
+  "moonpolicykit/moonpolicykit" @policy,
+}
+
+options(
+  "is-main": true,
+)
