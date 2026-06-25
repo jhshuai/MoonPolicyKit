@@ -194,3 +194,67 @@ test "cyclic usersets terminate and report cycle" {
   assert_false(result.allowed)
   assert_true(result.cycle_detected)
 }
+
+///|
+test "batch checks preserve request order" {
+  let engine = @moonpolicykit.PolicyEngine::new()
+  let a = @moonpolicykit.ObjectRef::new("document", "a")
+  let b = @moonpolicykit.ObjectRef::new("document", "b")
+  let alice = @moonpolicykit.SubjectRef::direct("user", "alice")
+  ignore(
+    engine.add_tuple(@moonpolicykit.RelationTuple::new(a, "viewer", alice)),
+  )
+  ignore(
+    engine.add_rule(
+      @moonpolicykit.PolicyRule::direct_allow("document", "view", "viewer"),
+    ),
+  )
+  let results = engine.check_many([
+    @moonpolicykit.CheckRequest::new(a, "view", alice),
+    @moonpolicykit.CheckRequest::new(b, "view", alice),
+  ])
+  assert_true(results[0].allowed)
+  assert_false(results[1].allowed)
+}
+
+///|
+test "filter allowed supports resource list queries" {
+  let engine = @moonpolicykit.PolicyEngine::new()
+  let a = @moonpolicykit.ObjectRef::new("document", "a")
+  let b = @moonpolicykit.ObjectRef::new("document", "b")
+  let alice = @moonpolicykit.SubjectRef::direct("user", "alice")
+  ignore(
+    engine.add_tuple(@moonpolicykit.RelationTuple::new(b, "viewer", alice)),
+  )
+  ignore(
+    engine.add_rule(
+      @moonpolicykit.PolicyRule::direct_allow("document", "view", "viewer"),
+    ),
+  )
+  let visible = engine.filter_allowed([a, b], "view", alice)
+  assert_eq(visible.length(), 1)
+  assert_eq(visible[0].key(), b.key())
+}
+
+///|
+test "policy stats summarizes model vocabulary" {
+  let engine = @moonpolicykit.PolicyEngine::new()
+  ignore(
+    engine.add_tuple(
+      @moonpolicykit.RelationTuple::new(
+        @moonpolicykit.ObjectRef::new("document", "a"),
+        "viewer",
+        @moonpolicykit.SubjectRef::direct("user", "alice"),
+      ),
+    ),
+  )
+  ignore(
+    engine.add_rule(
+      @moonpolicykit.PolicyRule::direct_allow("document", "view", "viewer"),
+    ),
+  )
+  let stats = engine.stats()
+  assert_eq(stats.tuples, 1)
+  assert_eq(stats.object_kinds, 2)
+  assert_true(stats.to_json().contains("\"permissions\":1"))
+}

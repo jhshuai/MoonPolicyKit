@@ -45,6 +45,22 @@ pub(all) struct CheckResult {
 } derive(Debug)
 
 ///|
+pub(all) struct CheckRequest {
+  object : ObjectRef
+  permission : String
+  principal : SubjectRef
+} derive(Debug, Eq)
+
+///|
+pub(all) struct PolicyStats {
+  tuples : Int
+  rules : Int
+  object_kinds : Int
+  relations : Int
+  permissions : Int
+} derive(Debug, Eq)
+
+///|
 priv struct RelationMatch {
   matched : Bool
   steps : Array[String]
@@ -488,4 +504,85 @@ pub fn CheckResult::to_json(self : CheckResult) -> String {
   }
   buf.write_string("]}")
   buf.to_string()
+}
+
+///|
+pub fn CheckRequest::new(
+  object : ObjectRef,
+  permission : String,
+  principal : SubjectRef,
+) -> CheckRequest {
+  { object, permission, principal }
+}
+
+///|
+pub fn PolicyEngine::check_many(
+  self : PolicyEngine,
+  requests : Array[CheckRequest],
+) -> Array[CheckResult] {
+  let results : Array[CheckResult] = []
+  for request in requests {
+    results.push(
+      self.check(request.object, request.permission, request.principal),
+    )
+  }
+  results
+}
+
+///|
+pub fn PolicyEngine::filter_allowed(
+  self : PolicyEngine,
+  objects : Array[ObjectRef],
+  permission : String,
+  principal : SubjectRef,
+) -> Array[ObjectRef] {
+  let result : Array[ObjectRef] = []
+  for object in objects {
+    if self.check(object, permission, principal).allowed {
+      result.push(object)
+    }
+  }
+  result
+}
+
+///|
+fn push_unique(items : Array[String], value : String) -> Unit {
+  if !string_array_contains(items, value) {
+    items.push(value)
+  }
+}
+
+///|
+pub fn PolicyEngine::stats(self : PolicyEngine) -> PolicyStats {
+  let object_kinds : Array[String] = []
+  let relations : Array[String] = []
+  let permissions : Array[String] = []
+  for tuple in self.tuples {
+    push_unique(object_kinds, tuple.object.kind)
+    push_unique(object_kinds, tuple.subject.kind)
+    push_unique(relations, tuple.relation)
+    if tuple.subject.relation != "" {
+      push_unique(relations, tuple.subject.relation)
+    }
+  }
+  for rule in self.rules {
+    push_unique(object_kinds, rule.object_namespace)
+    push_unique(relations, rule.source_relation)
+    push_unique(permissions, rule.permission)
+    if rule.target_permission != "" {
+      push_unique(permissions, rule.target_permission)
+    }
+  }
+  {
+    tuples: self.tuples.length(),
+    rules: self.rules.length(),
+    object_kinds: object_kinds.length(),
+    relations: relations.length(),
+    permissions: permissions.length(),
+  }
+}
+
+///|
+pub fn PolicyStats::to_json(self : PolicyStats) -> String {
+  "{\"tuples\":\{self.tuples},\"rules\":\{self.rules},\"object_kinds\":\{self.object_kinds},\"relations\":\{self.relations},\"permissions\":\{self.permissions}}"
 }
