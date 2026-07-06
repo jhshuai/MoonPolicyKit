@@ -1,5 +1,5 @@
 import {
-  "moonpolicykit/moonpolicykit" @policy,
+  "jhshuai/moonpolicykit" @policy,
 }
 
 options(
