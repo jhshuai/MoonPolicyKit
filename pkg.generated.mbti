@@ -1,0 +1,125 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "jhshuai/moonpolicykit"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn analyze_policy_impact(PolicyEngine, PolicyEngine, Array[CheckRequest]) -> PolicyImpactReport
+
+// Errors
+
+// Types and methods
+pub(all) struct CheckRequest {
+  object : ObjectRef
+  permission : String
+  principal : SubjectRef
+} derive(Eq, @debug.Debug)
+pub fn CheckRequest::new(ObjectRef, String, SubjectRef) -> Self
+
+pub(all) struct CheckResult {
+  allowed : Bool
+  denied : Bool
+  reason : String
+  steps : Array[String]
+  max_depth_seen : Int
+  cycle_detected : Bool
+} derive(@debug.Debug)
+pub fn CheckResult::to_json(Self) -> String
+
+pub(all) struct DecisionChange {
+  request : CheckRequest
+  kind : DecisionChangeKind
+  before : CheckResult
+  after : CheckResult
+} derive(@debug.Debug)
+
+pub(all) enum DecisionChangeKind {
+  NewlyAllowed
+  NewlyDenied
+  Unchanged
+} derive(Eq, @debug.Debug)
+
+pub(all) struct ObjectRef {
+  kind : String
+  id : String
+} derive(Eq, @debug.Debug)
+pub fn ObjectRef::key(Self) -> String
+pub fn ObjectRef::new(String, String) -> Self
+
+pub(all) struct PolicyEngine {
+  tuples : Array[RelationTuple]
+  rules : Array[PolicyRule]
+  max_depth : Int
+} derive(@debug.Debug)
+pub fn PolicyEngine::add_rule(Self, PolicyRule) -> Bool
+pub fn PolicyEngine::add_tuple(Self, RelationTuple) -> Bool
+pub fn PolicyEngine::check(Self, ObjectRef, String, SubjectRef) -> CheckResult
+pub fn PolicyEngine::check_many(Self, Array[CheckRequest]) -> Array[CheckResult]
+pub fn PolicyEngine::filter_allowed(Self, Array[ObjectRef], String, SubjectRef) -> Array[ObjectRef]
+pub fn PolicyEngine::new(max_depth? : Int) -> Self
+pub fn PolicyEngine::remove_tuple(Self, RelationTuple) -> Bool
+pub fn PolicyEngine::rule_count(Self) -> Int
+pub fn PolicyEngine::stats(Self) -> PolicyStats
+pub fn PolicyEngine::to_json(Self) -> String
+pub fn PolicyEngine::tuple_count(Self) -> Int
+pub fn PolicyEngine::validate(Self) -> Array[ValidationIssue]
+
+pub(all) struct PolicyImpactReport {
+  changes : Array[DecisionChange]
+  newly_allowed : Int
+  newly_denied : Int
+  unchanged : Int
+} derive(@debug.Debug)
+pub fn PolicyImpactReport::has_privilege_expansion(Self) -> Bool
+pub fn PolicyImpactReport::to_json(Self) -> String
+
+pub(all) struct PolicyRule {
+  object_namespace : String
+  permission : String
+  source_relation : String
+  target_permission : String
+  effect : Int
+} derive(Eq, @debug.Debug)
+pub fn PolicyRule::direct_allow(String, String, String) -> Self
+pub fn PolicyRule::direct_deny(String, String, String) -> Self
+pub fn PolicyRule::traverse_allow(String, String, String, String) -> Self
+pub fn PolicyRule::traverse_deny(String, String, String, String) -> Self
+
+pub(all) struct PolicyStats {
+  tuples : Int
+  rules : Int
+  object_kinds : Int
+  relations : Int
+  permissions : Int
+} derive(Eq, @debug.Debug)
+pub fn PolicyStats::to_json(Self) -> String
+
+pub(all) struct RelationTuple {
+  object : ObjectRef
+  relation : String
+  subject : SubjectRef
+} derive(Eq, @debug.Debug)
+pub fn RelationTuple::key(Self) -> String
+pub fn RelationTuple::new(ObjectRef, String, SubjectRef) -> Self
+
+pub(all) struct SubjectRef {
+  kind : String
+  id : String
+  relation : String
+} derive(Eq, @debug.Debug)
+pub fn SubjectRef::direct(String, String) -> Self
+pub fn SubjectRef::key(Self) -> String
+pub fn SubjectRef::object(Self) -> ObjectRef
+pub fn SubjectRef::userset(String, String, String) -> Self
+
+pub(all) struct ValidationIssue {
+  code : String
+  message : String
+} derive(Eq, @debug.Debug)
+
+// Type aliases
+
+// Traits
+
