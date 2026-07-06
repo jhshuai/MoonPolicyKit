@@ -25,6 +25,12 @@ The first usable core includes relationship tuples, direct and inherited rules,
 group expansion, explicit deny, cycle protection, decision traces, batch
 checks, resource filtering, policy validation, and JSON audit snapshots.
 
+Version 0.2.0 adds policy change impact analysis. Given the same deterministic
+request set, it compares old and new engines, counts newly allowed, newly
+denied, and unchanged decisions, and preserves both explanation traces.
+Newly allowed decisions are explicitly marked as privilege expansion for
+security review.
+
 ```moonbit
 let engine = @policy.PolicyEngine::new()
 let document = @policy.ObjectRef::new("document", "roadmap")

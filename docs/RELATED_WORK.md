@@ -36,3 +36,9 @@ resource authorization.
 
 Registry search results can change after this review date. The project will
 repeat the search before milestone releases and record newly related packages.
+## 策略变更审计
+
+MoonPolicyKit 不只回答单次请求是否允许。`analyze_policy_impact` 使用调用方
+提供的确定性请求集比较新旧策略，明确标记新增授权与撤销授权。新增授权代表
+潜在权限扩大，应在上线前进行安全评审。该功能不声称穷举无限主体与资源空间，
+结论范围严格限定为传入的请求集。
